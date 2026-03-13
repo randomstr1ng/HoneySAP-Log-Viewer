@@ -732,6 +732,19 @@ def decode_b64_preview(value: str, limit: int = 120) -> str:
         return value[:limit]
 
 
+def extract_login_inputs(event: Any, data: dict[str, Any]) -> tuple[str, str]:
+  if "login" not in str(event or "").lower():
+    return "", ""
+
+  inputs = data.get("inputs")
+  if not isinstance(inputs, list):
+    return "", ""
+
+  username = str(inputs[0]).strip() if len(inputs) >= 1 and inputs[0] is not None else ""
+  password = str(inputs[1]).strip() if len(inputs) >= 2 and inputs[1] is not None else ""
+  return username, password
+
+
 def parse_line(line: str, line_no: int) -> dict[str, Any] | None:
     match = LOG_LINE_RE.match(line.rstrip("\n"))
     if not match:
@@ -767,6 +780,7 @@ def parse_line(line: str, line_no: int) -> dict[str, Any] | None:
 
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     params = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    login_username, login_password = extract_login_inputs(payload.get("event"), data)
 
     row.update(
         {
@@ -785,9 +799,9 @@ def parse_line(line: str, line_no: int) -> dict[str, Any] | None:
             "conversation_id": data.get("conversation_id"),
             "function_module": data.get("function_module"),
             "target_function": data.get("target_function"),
-            "username": data.get("username"),
+            "username": data.get("username") or login_username,
             "user": data.get("user"),
-            "password": data.get("password"),
+            "password": data.get("password") or login_password,
             "password_hash": data.get("password_hash"),
             "client_number": data.get("client_number"),
             "client_ip": data.get("client_ip"),
